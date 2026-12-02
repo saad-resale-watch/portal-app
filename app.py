@@ -298,10 +298,3 @@ app.jinja_loader = DictLoader(TEMPLATES)
 @app.get("/s.css")
 def css():
     return CSS, 200, {"Content-Type": "text/css; charset=utf-8"}
-
-
-try:
-    import watcher
-    watcher.register(app)
-except Exception:
-    pass
