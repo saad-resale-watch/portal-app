@@ -143,14 +143,37 @@ def loop():
         time.sleep(POLL)
 
 
-def start():
-    """Start once per machine (gunicorn may run several workers)."""
-    try:
-        import fcntl
-        f = open("/tmp/resale_watch.lock", "w")
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        start._lock = f
-    except Exception:
-        return False
-    threading.Thread(target=loop, daemon=True).start()
-    return True
+NOTIFY_KEY = os.environ.get("NOTIFY_KEY", "")
+_sent = {}
+
+
+def register(app):
+    from flask import request, jsonify
+    import hmac
+
+    @app.route("/_n", methods=["POST", "OPTIONS"])
+    def _notify():
+        cors = {"Access-Control-Allow-Origin": "https://deals.3rrood.com",
+                "Access-Control-Allow-Headers": "Content-Type, X-Key",
+                "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin"}
+        if request.method == "OPTIONS":
+            return "", 204, cors
+        k = request.headers.get("X-Key", "")
+        if not NOTIFY_KEY or not hmac.compare_digest(k.encode(), NOTIFY_KEY.encode()):
+            return "no", 403, cors
+        d = request.get_json(silent=True) or {}
+        it = d.get("item") or {}
+        det = d.get("det") or {}
+        kind = d.get("kind") or "new"
+        if d.get("test"):
+            send("✅ <b>اختبار:</b> الراصد متصل وبيبعت على تليجرام.")
+            return jsonify(ok=True, test=True), 200, cors
+        code, price = it.get("code"), it.get("price")
+        if not code or not price:
+            return jsonify(ok=False), 400, cors
+        if _sent.get(code) == price:
+            return jsonify(ok=True, dup=True), 200, cors
+        _sent[code] = price
+        send(build(kind, it, det, d.get("prev")), it.get("img"))
+        status["alerts"] += 1
+        return jsonify(ok=True), 200, cors
