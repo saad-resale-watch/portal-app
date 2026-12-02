@@ -302,6 +302,6 @@ def css():
 
 try:
     import watcher
-    watcher.start()
+    watcher.register(app)
 except Exception:
     pass
