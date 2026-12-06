@@ -40,8 +40,13 @@ DUMMY_HASH = ph.hash(secrets.token_hex(16))
 
 
 def load_data():
+    raw = os.environ.get("SITE_DATA", "{}")
+    if raw.startswith("gz1:"):
+        import base64
+        import zlib
+        raw = zlib.decompress(base64.b64decode(raw[4:])).decode("utf-8")
     try:
-        data = json.loads(os.environ.get("SITE_DATA", "{}"))
+        data = json.loads(raw)
         return data if isinstance(data, dict) else {}
     except ValueError:
         return {}
